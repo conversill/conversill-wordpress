@@ -1,0 +1,75 @@
+name: Release WordPress Plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create or update (e.g. v0.1.0)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          tools: none
+
+      - name: Lint PHP files
+        run: find . -name '*.php' -not -path './.git/*' -exec php -l {} +
+
+      - name: Build and verify ZIP package
+        run: |
+          bash scripts/build-zip.sh
+          CONTENTS="$(unzip -Z1 dist/conversill-comments.zip)"
+          echo "${CONTENTS}"
+          echo "${CONTENTS}" | grep -qx 'conversill-comments/conversill-comments.php'
+          if echo "${CONTENTS}" | grep -qE '^conversill-comments/(\.github|scripts|dist)/'; then
+            echo "ERROR: development files found inside ZIP!" >&2
+            exit 1
+          fi
+          (cd dist && sha256sum conversill-comments.zip > conversill-comments.zip.sha256)
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: conversill-comments-zip
+          path: |
+            dist/conversill-comments.zip
+            dist/conversill-comments.zip.sha256
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${INPUT_TAG}"
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" \
+              dist/conversill-comments.zip \
+              dist/conversill-comments.zip.sha256 \
+              --clobber
+          else
+            gh release create "${TAG}" \
+              dist/conversill-comments.zip \
+              dist/conversill-comments.zip.sha256 \
+              --title "Conversill Comments ${TAG}" \
+              --generate-notes
+          fi

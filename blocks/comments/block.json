@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "conversill/comments",
+	"version": "0.1.0",
+	"title": "Conversill Comments",
+	"category": "widgets",
+	"icon": "admin-comments",
+	"description": "Display zero-cookie, EU-native Conversill comments on this post or template.",
+	"keywords": [ "comments", "conversill", "discussion" ],
+	"supports": {
+		"html": false,
+		"multiple": false
+	},
+	"attributes": {
+		"slug": {
+			"type": "string",
+			"default": ""
+		},
+		"theme": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"textdomain": "conversill-comments",
+	"editorScript": "file:./editor.js"
+}
